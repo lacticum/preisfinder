@@ -1,5 +1,5 @@
 {
- "built": "2026-12-14T10:52",
+ "built": "2026-12-14T12:22",
  "stores": [
   {
    "id": "aligro",
@@ -45,16 +45,16 @@
    "id": "volg",
    "label": "Volg",
    "file": "data/volg.json",
-   "updated": "2026-12-07",
-   "count": 702,
+   "updated": "2026-12-14",
+   "count": 727,
    "static": false
   },
   {
    "id": "ottos",
    "label": "Otto's",
    "file": "data/ottos.json",
-   "updated": "2026-12-01",
-   "count": 2956,
+   "updated": "2026-12-14",
+   "count": 2902,
    "static": false
   },
   {

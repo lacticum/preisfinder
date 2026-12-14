@@ -1,6 +1,6 @@
 // App shell cached; price data network-first (falls back to the cached copy offline).
-const V = "preisfinder-v132";
-const SHELL = ["./", "index.html", "style.css?v=132", "i18n.js?v=132", "app.js?v=132", "profile.js?v=132", "manifest.webmanifest", "icon.svg"];
+const V = "preisfinder-v135";
+const SHELL = ["./", "index.html", "style.css?v=135", "i18n.js?v=135", "app.js?v=135", "profile.js?v=135", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))));

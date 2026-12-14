@@ -121,6 +121,7 @@ const PET_Q = /\b(dog|cat|pet|hund|hunde|katze|katzen|tier|futter|chien|chat)\b/
 let moreKey = "";
 function keepMore(key) { if (key !== moreKey) { moreKey = key; shown = PAGE; } }
 let all = [], stores = [], active = new Set(), promoOnly = false, bioOnly = false, shown = PAGE, results = [], good = null;
+let shopView = false;          // the list of one shop ("aldi"): "show more" redraws it with its own headings
 const fmt = (x) => x == null ? "" : x.toFixed(2);
 const ddmm = (d) => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : "";
 const save = (k, v) => { try { localStorage.setItem("pf." + k, JSON.stringify(v)); } catch (e) {} };
@@ -604,6 +605,7 @@ function search() {
   q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
   history.replaceState(null, "", url);
   let ts = terms(q), note = "";
+  shopView = false;
   if (!ts.length) { showDeals(); return; }
   keepMore("q|" + q + "|" + promoOnly + bioOnly + $("#sort").value + [...active].join());
   // a shop's name ("lidl", "denner") lists that shop: offers first, best deals on top
@@ -622,6 +624,7 @@ function search() {
       html += card(it);
     }
     $("#list").innerHTML = html; $("#more").hidden = results.length <= shown;
+    shopView = true;
     return;
   }
   let out = find(ts);
@@ -878,19 +881,23 @@ const bulkBoost = (it) => { const a = packAmount(it); return a == null ? 1 : a >
 
 function showDeals() {
   const prefsOn = usePrefs();
+  // one shop tapped (Volg, Aldi …): all its offers of the week, top and good deals first
+  const solo = active.size === 1;
+  const withGood = goodToo() || solo;
   // only top deals (good deals on request), from the food groups you show
   const pool = all.filter((it) => {
-    if (!(it.deal && active.has(it.s) && !isHidden(it) && (dealScope === "all" || (dealScope === "food") === (isFood(it) && foodGroup(it) !== "pets")))) return false;
-    if (it.deal !== "top" && !goodToo()) return false;
+    if (!((it.deal || (solo && it.o != null && !it.gone)) && active.has(it.s) && !isHidden(it) && (dealScope === "all" || (dealScope === "food") === (isFood(it) && foodGroup(it) !== "pets")))) return false;
+    if (it.deal !== "top" && !withGood) return false;
     if (bioOnly && !isBio(it)) return false;
     return !prefsOn || interest(foodGroup(it)) !== "hide";
   });
-  for (const it of pool) it.score = it.ds * bulkBoost(it);
+  for (const it of pool) it.score = (it.ds || 0) * bulkBoost(it);
   const cats = new Map();
   for (const it of pool) if (it.c) cats.set(it.c, (cats.get(it.c) || 0) + 1);
+  const rank = (it) => (it.deal === "top" ? 0 : it.deal === "good" ? 1 : 2);
   const deals = pool.filter((it) => !dealCat || it.c === dealCat)
-    .sort((a, b) => (a.deal === "top" ? 0 : 1) - (b.deal === "top" ? 0 : 1) || b.score - a.score);
-  for (const it of deals) it.g = it.deal === "top" ? 0 : 1;
+    .sort((a, b) => rank(a) - rank(b) || b.score - a.score);
+  for (const it of deals) it.g = rank(it);
   results = deals; good = null;
   keepMore("d|" + dealCat + "|" + dealScope + goodToo() + usePrefs() + [...active].join());
   $("#sum").hidden = true; $("#sum").innerHTML = "";
@@ -903,17 +910,18 @@ function showDeals() {
     topCats.map(([c, n]) => `<button type="button" class="chip kind" data-cat="${esc(c)}"${dealCat === c ? ' aria-pressed="true"' : ""}>${esc(c)} <span class="n">${n}</span></button>`).join("") : "");
   const nTop = deals.filter((it) => it.deal === "top").length;
   $("#status").innerHTML = all.length
-    ? `<b>${t("topDealsWeek")}</b> · ${nTop}${goodToo() ? ` · ${deals.length - nTop} ${t("goodDeals")}` : ""}`
+    ? `<b>${t("topDealsWeek")}</b> · ${nTop}${withGood ? ` · ${deals.filter((it) => it.deal === "good").length} ${t("goodDeals")}` : ""}` +
+      (solo ? ` · ${deals.filter((it) => !it.deal).length} ${t("onOffer")}` : "")
     : t("loading");
   renderDeals();
 }
 
 function renderDeals() {
   cardItems = [];
-  const lbl = [t("topDealsH"), t("goodDealsH")];
+  const lbl = [t("topDealsH"), t("goodDealsH"), t("onOfferH")];
   let html = "", g = -1;
   for (const it of results.slice(0, shown)) {
-    if (it.g !== g) { g = it.g; html += `<li class="sep"><i class="mark mark-${g ? "good" : "top"}"></i>${lbl[g]}</li>`; }
+    if (it.g !== g) { g = it.g; html += `<li class="sep">${g < 2 ? `<i class="mark mark-${g ? "good" : "top"}"></i>` : ""}${lbl[g]}</li>`; }
     html += card(it);
   }
   $("#list").innerHTML = html;
@@ -1012,7 +1020,7 @@ $("#bio").addEventListener("click", (e) => {
   bioOnly = !bioOnly; e.currentTarget.setAttribute("aria-pressed", bioOnly); search();
 });
 $("#dealsBtn").addEventListener("click", () => { $("#q").value = ""; dealCat = ""; setView("search"); window.scrollTo({ top: 0 }); });
-$("#more").addEventListener("click", () => { shown += PAGE; if ($("#q").value.trim()) render(); else renderDeals(); });
+$("#more").addEventListener("click", () => { shown += PAGE; if (shopView) search(); else if ($("#q").value.trim()) render(); else renderDeals(); });
 $("#kinds").addEventListener("click", (e) => {
   if (e.target.closest("[data-prefs]")) { save("usePrefs", !usePrefs()); showDeals(); return; }
   if (e.target.closest("[data-good]")) { save("goodDeals", !goodToo()); showDeals(); return; }
