@@ -254,7 +254,7 @@ async function init() {
   const dates = stores.filter((s) => !s.static).map((s) => s.updated).sort();
   $("#foot").innerHTML = t("footer", { n: all.filter((i) => !i.gone).length.toLocaleString("de-CH"), d: dates[0] || "?" }) +
     (dates.length && dates[0] !== dates[dates.length - 1] ? t("footerTo", { d: dates[dates.length - 1] }) : "") +
-    t("footerEnd") + `<a href="https://github.com/NikolaHristovNikolov/preisfinder#readme">${t("sources")}</a>`;
+    t("footerEnd") + `<a href="https://github.com/lacticum/preisfinder#readme">${t("sources")}</a>`;
   search();
 }
 

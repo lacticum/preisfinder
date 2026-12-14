@@ -4,7 +4,7 @@
 
 <p align="center">
   Grocery prices around Zurich in one search, cheapest per kg / l first.<br>
-  <b><a href="https://nikolahristovnikolov.github.io/preisfinder/">nikolahristovnikolov.github.io/preisfinder</a></b>
+  <b><a href="https://lacticum.github.io/preisfinder/">lacticum.github.io/preisfinder</a></b>
 </p>
 
 This repository holds the published page; it is rebuilt every week from a private source repository.
@@ -22,7 +22,7 @@ product. That is why it isn't part of this page.
 
 ## Use it with an AI
 
-Give an assistant <https://nikolahristovnikolov.github.io/preisfinder/llms.txt> and your menu or shopping list:
+Give an assistant <https://lacticum.github.io/preisfinder/llms.txt> and your menu or shopping list:
 it points to a compact table with every shop's cheapest product per kind of food.
 
 ## Disclaimer
@@ -35,7 +35,7 @@ of any kind. Shop names, logos and colours belong to the shops and are shown onl
 from.
 
 **If you represent one of the shops** and want something changed or removed, please
-[open an issue](https://github.com/NikolaHristovNikolov/preisfinder/issues): requests from shops are handled
+[open an issue](https://github.com/lacticum/preisfinder/issues): requests from shops are handled
 first and honoured.
 
 ## Licence
