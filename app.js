@@ -1020,7 +1020,14 @@ $("#bio").addEventListener("click", (e) => {
   bioOnly = !bioOnly; e.currentTarget.setAttribute("aria-pressed", bioOnly); search();
 });
 $("#dealsBtn").addEventListener("click", () => { $("#q").value = ""; dealCat = ""; setView("search"); window.scrollTo({ top: 0 }); });
-$("#more").addEventListener("click", () => { shown += PAGE; if (shopView) search(); else if ($("#q").value.trim()) render(); else renderDeals(); });
+$("#more").addEventListener("click", () => {
+  // the list is redrawn longer; Safari (iPhone) has no scroll anchoring, so put the page back where it was
+  const y = window.scrollY;
+  shown += PAGE;
+  if (shopView) search(); else if ($("#q").value.trim()) render(); else renderDeals();
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => window.scrollTo(0, y));
+});
 $("#kinds").addEventListener("click", (e) => {
   if (e.target.closest("[data-prefs]")) { save("usePrefs", !usePrefs()); showDeals(); return; }
   if (e.target.closest("[data-good]")) { save("goodDeals", !goodToo()); showDeals(); return; }
