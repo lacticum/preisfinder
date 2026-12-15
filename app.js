@@ -260,8 +260,8 @@ async function init() {
 }
 
 // shops you never want (Settings › Shops › Hide): gone from the chips, search and deals; synced like your interests
-// new visitors see the four big chains; the rest (wholesale, regional, the receipt shops) are one tap away in Settings
-const DEFAULT_SHOPS = new Set(["aldi", "coop", "lidl", "migros"]);
+// new visitors see every shop anyone can walk into; wholesale (Aligro, Prodega) and the receipt shops are one tap away in Settings
+const DEFAULT_SHOPS = new Set(["aldi", "coop", "denner", "lidl", "migros", "ottos", "volg"]);
 const shopOff = (id) => {
   const p = typeof P !== "undefined" && P.pref && P.pref["shop:" + id];
   if (p && !p.del) return p.v === "hide";
