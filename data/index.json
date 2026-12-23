@@ -1,5 +1,5 @@
 {
- "built": "2026-12-21T16:23",
+ "built": "2026-12-23T08:25",
  "stores": [
   {
    "id": "aligro",
@@ -61,7 +61,7 @@
    "id": "denner",
    "label": "Denner",
    "file": "data/denner.json",
-   "updated": "2026-12-21",
+   "updated": "2026-12-23",
    "count": 1008,
    "static": false
   }
