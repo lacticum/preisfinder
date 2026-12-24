@@ -25,6 +25,9 @@ const SYN = [
   ["fruehlingszwiebel", "lauchzwiebel", "bundzwiebel"], ["toilettenpapier", "wc papier"], ["ei", "eier"],
   // material noun = its adjective: "Gusseisen" finds "Gusseiserner Kochtopf", "Gusseisernes Kochgeschirr"
   ["gusseisen", "gusseiserne"], ["eisen", "eiserne"], ["holz", "hoelzerne"],
+  // plurals with an umlaut that the endings rule cannot see: Töpfe = Topf
+  ["topf", "toepfe"], ["glas", "glaeser"], ["sack", "saecke"], ["wurst", "wuerste"], ["tuch", "tuecher"],
+  ["korb", "koerbe"], ["kopf", "koepfe"], ["apfel", "aepfel"], ["kuh", "kuehe"], ["schale", "schalen"],
 ];
 // English / French → German (Aldi, Lidl and Prodega only have German names). "word:de1,de2;…"
 const DICT = `olive oil:olivenöl;sunflower oil:sonnenblumenöl;rapeseed oil:rapsöl;sesame oil:sesamöl;coconut oil:kokosöl;
@@ -54,8 +57,32 @@ cinnamon:zimt;cumin:kreuzkümmel;turmeric:kurkuma;oats:haferflocken;cereal:mües
 biscuits:biscuits,guetzli;cookies:guetzli,cookies;crisps:chips;cake:kuchen;soup:suppe;mustard:senf;
 detergent:waschmittel;soap:seife;toothpaste:zahnpasta;diapers:windeln;nappies:windeln;dog food:hundefutter;
 cat food:katzenfutter;organic:bio;
+pan:pfanne,bratpfanne;pans:pfanne,bratpfanne;frying pan:bratpfanne,pfanne;skillet:bratpfanne,pfanne;wok pan:wok;
+pot:topf,kochtopf;pots:topf,kochtopf;cooking pot:kochtopf,topf;saucepan:pfanne,stielkasserolle,kasserolle;casserole:kasserolle,bräter;
+dutch oven:bräter,gusseisen;roaster:bräter;cast iron:gusseisen,gusseiserne;pressure cooker:dampfkochtopf,schnellkochtopf;
+lid:deckel;knife:messer;knives:messer;bread knife:brotmesser;cutting board:schneidebrett;chopping board:schneidebrett;
+baking paper:backpapier;parchment paper:backpapier;baking tray:backblech;baking dish:auflaufform;
+aluminium foil:alufolie;aluminum foil:alufolie;tin foil:alufolie;foil:alufolie,folie;cling film:frischhaltefolie;
+plastic wrap:frischhaltefolie;food bags:gefrierbeutel,frischhaltebeutel;freezer bags:gefrierbeutel;
+garbage bags:kehrichtsack,abfallsack,abfallbeutel;garbage bag:kehrichtsack,abfallsack;bin bags:kehrichtsack,abfallsack;
+trash bags:kehrichtsack,abfallsack;rubbish bags:kehrichtsack,abfallsack;kitchen roll:haushaltpapier;
+paper towels:haushaltpapier;paper towel:haushaltpapier;tissues:taschentücher;tissue:taschentücher;napkins:servietten;
+wet wipes:feuchttücher;dishwasher tabs:geschirrspültabs,tabs;dishwasher tablets:geschirrspültabs,tabs;
+fabric softener:weichspüler;descaler:entkalker;sponge:schwamm;sponges:schwämme,schwamm;
+batteries:batterien;battery:batterien;light bulb:leuchtmittel,glühbirne;candles:kerzen;candle:kerzen;lighter:feuerzeug;
+razor:rasierer;razor blades:rasierklingen;shaving foam:rasierschaum;deodorant:deo;deo:deo;shower gel:duschgel;
+body wash:duschgel;hand soap:handseife,flüssigseife;conditioner:spülung;toothbrush:zahnbürste;dental floss:zahnseide;
+mouthwash:mundspülung;sunscreen:sonnencreme,sonnenschutz;cotton pads:wattepads;plasters:pflaster;
+cat litter:katzenstreu;washing up liquid:abwaschmittel,spülmittel;cleaner:reiniger;bleach:javel;
+kettle:wasserkocher;toaster:toaster;blender:mixer,standmixer;mixer:mixer;vacuum cleaner:staubsauger;hoover:staubsauger;
+hair dryer:haartrockner,föhn;coffee machine:kaffeemaschine,kaffeevollautomat;coffee maker:kaffeemaschine;
+bowl:schüssel,schale;plate:teller;plates:teller;glass:glas;glasses:gläser,glas;cup:tasse,becher;mug:tasse,becher;
+cutlery:besteck;fork:gabel;spoon:löffel;scissors:schere;towel:tuch,handtuch;towels:tücher,handtücher;
+bucket:eimer,kessel;broom:besen;gloves:handschuhe;sieve:sieb;strainer:sieb;grater:reibe;peeler:schäler;
+scale:waage;thermos:thermosflasche,isolierflasche;bottle:flasche;lunch box:lunchbox,frischhaltedose;
+storage box:frischhaltedose,dose;tupperware:frischhaltedose;tray:blech,tablett;
 turkey:truthahn,truten,trute,pute;turkey breast:trutenbrust;duck:ente;goose:gans;rabbit:kaninchen;venison:hirsch,reh;
-deer:hirsch,reh;whole:ganz,ganze,ganzer,ganzes;fresh:frisch;frozen:tiefgekühlt,tk;smoked:geräuchert;dried:getrocknet;
+deer:hirsch,reh;whole:ganz,ganze,ganzer,ganzes;fresh:frisch;frozen:tiefgekühlt,tk,tiefkühl,tiefkühlprodukte;smoked:geräuchert;dried:getrocknet;
 ground:gemahlen;sliced:geschnitten;minced:gehackt;breast:brust;thigh:schenkel;leg:schenkel,keule;wings:flügeli,flügel;
 fillet:filet;cod:kabeljau,dorsch;trout:forelle;seabass:wolfsbarsch;sea bass:wolfsbarsch;squid:tintenfisch,calamares;
 mussels:miesmuscheln;oyster:austern;anchovies:sardellen;sardines:sardinen;liver:leber;kidney:niere;
@@ -97,11 +124,13 @@ const TYPE_WORDS = new Set(("gipfel gipfeli croissant croissants bretzel brezel 
   "glace praline pralinen snack mix tabletten kapseln spray shampoo duschgel seife bier likoer ale beer gebaeck " +
   "stollen spekulatius pastetli brei bread pastry spread tea juice pie biscuit pain gateau jus tarte terrine pastete " +
   "mousse pate paste fond bouillon soup soupe rillettes leberwurst salami wurst snack fett schmalz leber liver " +
-  "foie graisse tagliatelle spaetzli nudeln teigwaren").split(" "));
+  "foie graisse tagliatelle spaetzli nudeln teigwaren buerste ersatzkoepfe schwamm schwaemme").split(" "));
 const TYPE_SUFFIX = [...TYPE_WORDS].filter((w) => w.length >= 4).concat(["teig", "gebaeck", "creme", "fuellung"]);
-const isType = (w) => TYPE_WORDS.has(w) || TYPE_SUFFIX.some((x) => w.endsWith(x));
+// plural too: "Fondue-Saucen" are sauces
+const isType = (w) => w !== "fett" && (TYPE_WORDS.has(w) || TYPE_SUFFIX.some((x) => w.endsWith(x)) ||
+  (w.length > 4 && /(n|s)$/.test(w) && TYPE_WORDS.has(w.slice(0, -1))));
 // a word in front that changes the product: "Erdnuss Butter", "Pastetli mit Butter", "peanut butter"
-const MODIFY = new Set(("mit und an auf in ohne with au aux a la de erdnuss peanut kraeuter knoblauch schoko kakao " +
+const MODIFY = new Set(("mit und an auf in ohne with au aux a la de feucht feuchte feuchtes feuchter wet moist erdnuss peanut kraeuter knoblauch schoko kakao " +
   "cocoa shea mandel almond cashew haselnuss hazelnut sesam apfel kokos kokosnuss coconut hafer oat soja soy reis rice " +
   "dinkel erbsen pear birnen birne herb garlic body nut almond apricot plum fruit wie like pflanzlich pflanzliche " +
   "pflanzlicher planzlicher pflanzen vegan vegane veganer plant based imitat ersatz alternative comme facon " +
@@ -115,7 +144,7 @@ const KIND = new Set(("koch vorzugs tafel alp alpen berg land bio gras voll halb
 const SOFT = new Set(("whole fresh frozen smoked dried organic big small large mini sliced ground minced raw cooked " +
   "ganz ganze ganzer ganzes frisch frische frischer tiefgekuehlt bio gross klein entier entiere frais surgele").split(" "));
 const PET_CAT = /tierbedarf|tiernahrung|futter|hunde|katzen|pet food/;
-const PET_Q = /\b(dog|cat|pet|hund|hunde|katze|katzen|tier|futter|chien|chat)\b/;
+const PET_Q = /\b(dog|cat|pet|hund|hunde|katze|katzen|tier|futter|chien|chat)\b|futter\b|^(katzen|hunde|tier)/;
 
 // ---------------------------------------------------------------- state
 // "Show more" stays expanded until the search or filters change: background updates (sync with your other devices,
@@ -141,7 +170,10 @@ function variant(name, brand) {
   core = core.replace(/^(bio|m-budget|m-classic|naturaplan|qualité & prix|swiss|schweizer)\s+/i, "");
   const nh = " " + norm(name + " " + (brand || ""));
   const c = " " + norm(core);
-  return { core: c, cw: c.trim().split(" "), hw: norm(core.split(",")[0]).split(" "), nh, nw: nh.trim().split(" ") };
+  const cw = c.trim().split(" "), all = norm(name).split(" "), at = all.indexOf(cw[0]);
+  // brand words: the brand, and the words in front of the product's own name ("Lindt", "Kikkoman", "M-Budget")
+  const bw = new Set([...norm(brand || "").split(" "), ...(at > 0 ? all.slice(0, at) : [])].filter(Boolean));
+  return { core: c, cw, hw: norm(core.split(",")[0]).split(" "), nh, nw: nh.trim().split(" "), bw };
 }
 
 function prep(it, d) {
@@ -319,13 +351,20 @@ function addSynonyms(d) {
 }
 
 // ---------------------------------------------------------------- search
+// a brand that is also a foreign word: in a Swiss shop "Persil" is the washing powder, not French parsley
+const OWN = new Set(["persil"]);
 function terms(q) {
   let s = " " + norm(q) + " ";
   const groups = [];
   for (const p of phrases) {                 // "olive oil", "pommes de terre" → one term
-    if (s.includes(" " + p + " ")) { groups.push({ w: p, alts: [p, ...dict.get(p)] }); s = s.replace(" " + p + " ", " "); }
+    if (s.includes(" " + p + " ")) {
+      const alts = new Set([p, ...dict.get(p)]);
+      for (const a of [...alts]) for (const x of synMap.get(a) || []) alts.add(x);
+      groups.push({ w: p, alts: [...alts] }); s = s.replace(" " + p + " ", " ");
+    }
   }
   for (const t of s.trim().split(" ").filter(Boolean)) {
+    if (OWN.has(t)) { groups.push({ w: t, alts: [t] }); continue; }
     const alts = new Set([t, ...(dict.get(t) || [])]);
     for (const a of [...alts]) for (const x of synMap.get(a) || []) alts.add(x);
     groups.push({ w: t, alts: [...alts] });
@@ -363,7 +402,7 @@ function scoreV(v, a, qwords) {
     const hw = v.hw.filter((w) => w && !/^\d/.test(w));
     const i = hw.length - 1;
     if (i >= 0 && same(hw[i], a)) {
-      if (hw.slice(0, i).some((w) => w === "with" || w === "and" || w === "in" || MODIFY.has(w))) return 3;
+      if (hw.slice(0, i).some((w) => w === "with" || w === "and" || w === "in" || w === "for" || MODIFY.has(w))) return 3;
       return hw.length === 1 ? 0 : 1;
     }
     if (v.nw.some((w) => same(w, a))) return 2;
@@ -377,7 +416,13 @@ function scoreV(v, a, qwords) {
     for (const w of v.nw) {
       if (same(w, a) || (a.length >= 4 && w.endsWith(a) && KIND.has(w.slice(0, -a.length))) ||
           (a.length >= 4 && w.endsWith(stem(a)) && KIND.has(w.slice(0, -stem(a).length)))) { s = 1; break; }
-      if (a.length >= 3 && w.startsWith(a) && !NOSTEM.has(w)) s = Math.min(s, 2);
+      // German compounds: the last part is the thing ("Dampfkochtopf" is a pot), the first part only describes it
+      // ("Topfreiniger" is a cleaner, "Butterzopf" a bread)
+      if (a.length >= 4 && w.length >= a.length + 3 && (w.endsWith(a) || w.endsWith(stem(a)))) s = Math.min(s, 2);
+      else if (a.length >= 3 && w.startsWith(a) && !NOSTEM.has(w)) {
+        const rest = w.slice(a.length);
+        s = Math.min(s, rest.length >= 4 && (isType(rest) || rest.length >= 6) ? 3 : 2);
+      }
       else if (a.length >= 5 && w.includes(a)) s = Math.min(s, 3);
     }
   }
@@ -396,18 +441,31 @@ function scoreV(v, a, qwords) {
   return s;
 }
 
+// every way a word can match (same stem, compound, inside a word) needs its stem somewhere in the product's text:
+// checking that first skips most of the 90 000 products cheaply (a search used to take up to a second on a phone)
+const KEYS = new Map();
+const keyOfAlt = (a) => KEYS.get(a) ?? (KEYS.set(a, a.includes(" ") ? a : a.length >= 3 ? stem(a).slice(0, Math.max(3, Math.min(a.length, stem(a).length))) : a), KEYS.get(a));
+// a brand ("lindt", "kikkoman") — not a food word: "Flying Goose" sauces are no geese, "Mister Rice" not all rice
+const BRANDW = new Map();
+const isBrandWord = (a) => BRANDW.get(a) ?? (BRANDW.set(a, !a.includes(" ") && !dict.has(a) && !synMap.has(a) && !KNAME.has(stem(a)) && !TYPE_WORDS.has(a)), BRANDW.get(a));
+// the word stands as a word of its own in the name (or the brand): "Excellence" in "Lindt Excellence Tafelschokolade"
+const wholeWord = (it, term) => term.alts.some((a) => a.includes(" ") ? it.h.includes(" " + a + " ") || it.h.endsWith(" " + a) :
+  it.h.includes(keyOfAlt(a)) && it.v.some((v) => v.nw.some((w) => same(w, a))));
 function score(it, term, qwords) {
   let best = 9;
   for (const a of term.alts) {
     if (a === "bio" && isBio(it)) { best = Math.min(best, 1); continue; }
+    if (!it.h.includes(keyOfAlt(a))) continue;
     const lg = LANG.get(a);
     const foreign = a === term.w && (lg === "en" || lg === "fr") ? lg : null;   // "ginger", "beurre"
     for (const v of it.v) {
+      if (v.fr && OWN.has(a)) continue;                  // Migros' French name of parsley is "Persil"
       let s = scoreV(v, a, qwords);
       // a foreign word only counts fully in names of its own language ("beurre" vs "Croissant pur beurre", "Ginger Ale")
       if (foreign && !(foreign === "en" ? v.en : v.fr) && s < 2) s = 2;
       best = Math.min(best, s);
     }
+    if (best > 1 && isBrandWord(a) && [...it.v[0].bw].some((w) => same(w, a))) best = 1;
     if (best === 9 && a.length >= 3 && it.h.includes(a)) best = 4;
     if (best === 0) break;
   }
@@ -424,8 +482,9 @@ function grp(it) { return it.g ?? (it.gone ? 3 : it.t <= 1 ? 0 : it.t <= 3 ? 1 :
 function intents(out, ts) {
   const words = ts.flatMap((t) => t.alts).filter((a) => a.length >= 3 && !a.includes(" "));
   // 2 = a category word IS the searched word ("Äpfel & Birnen"), 1 = starts with it ("Apfelsaft"), 0 = no
-  const named = (c) => Math.max(0, ...norm(c).split(" ").map((w) => words.some((a) => same(w, a)) ? 2 :
-    words.some((a) => a.length >= 4 && w.startsWith(a)) ? 1 : 0));
+  const named = (c) => { const cw = norm(c).split(" "), other = cw.some((w) => MODIFY.has(w) && !words.includes(w));
+    return Math.max(0, ...cw.map((w) => words.some((a) => same(w, a)) ? 2 - other :
+      words.some((a) => a.length >= 4 && w.startsWith(a)) ? 1 : 0)); };
   const votes = {}, loose = {}, byName = {};
   for (const it of out) {
     if (it.gone || !it.c || it.t > 3) continue;
@@ -474,9 +533,11 @@ function loadKinds(d) {
 // a narrower kind that is another product made with it is related, not the product: chocolate drink, strawberry
 // yogurt, butter biscuits, vanilla pudding, cake mix
 const MADE_FROM = /drink|getrank|getraenk|boisson|cake|kuchen|torte|\bmix|mischung|flan|pudding|cookie|keks|biscuit|guetzli|riegel|\bbar\b|glace|ice cream|eis\b|sauce|dessert|joghurt|yogh?urt|muffin|croissant|gipfel|spread|aufstrich|creme|cream|mousse|cereal|muesli|pulver|powder|sirup|syrup|tee\b|\btea\b|konfit|jam\b|confiture|bonbon|candy|praline|pralin|waffel|waffle|brot\b|bread\b/;
+const NOKIND = new Set(["pot", "pots", "topf", "pan", "pans"]);
 function queryKinds(ts) {
   const q = new Set();
-  if (!KINDS.length || !ts.length || ts.length > 3) return q;
+  if (ts.some((t) => NOKIND.has(t.w))) return q;
+  if (!KINDS.length || !ts.length || ts.length > 3 || ts.some((t) => OWN.has(t.w))) return q;
   if (ts.length > 1) {                                   // "jasmin rice": try the words together as one phrase
     let combos = [[]];
     for (const t of ts) combos = combos.flatMap((c) => t.alts.slice(0, 6).map((a) => [...c, a])).slice(0, 80);
@@ -531,7 +592,7 @@ function groupOf(it, intent) {
   if (!QPLANT && PLANT_RE.test(norm(it.n + " " + (it.ne || ""))) && ["dairy", "meatfish"].includes(foodGroup(it))) return 1;
   // typed: the type decides; typed only by its shelf (not its name) and the name lacks the word: related
   // a broader type (rice) whose name has every searched word (Jasmin … Parfümreis) is the product too
-  if (KQ && it.k != null) return (KQ.has(it.k) && !(it.kc && it.t >= 4) && !it.kx) || (it.t <= 2 && broaderThanQuery(it.k)) ? 0 : it.t <= 3 ? 1 : 2;
+  if (KQ && it.k != null) return (KQ.has(it.k) && it.t < 3 && !it.kx) || (it.t <= 2 && broaderThanQuery(it.k)) ? 0 : it.t <= 3 ? 1 : 2;
   if (KQ && (!isFood(it) || it.t >= 2)) return it.t <= 3 && isFood(it) ? 1 : 2;  // untyped: non-food never main
   if (it.plain) return 0;
   const set = intent[it.s];
@@ -543,7 +604,7 @@ function groupOf(it, intent) {
 
 function find(ts) {
   const out = [];
-  const petQ = ts.some((t) => t.alts.some((a) => PET_Q.test(a)));
+  const petQ = ts.some((t) => t.alts.some((a) => PET_Q.test(a) || PET_RE.test(a)));   // "Katzenfutter", "Whiskas" 
   const qwords = new Set(ts.flatMap((t) => t.alts).flatMap((a) => a.split(" ")));
   for (const it of all) {
     if (!active.has(it.s) || (promoOnly && (it.o == null || it.gone)) || (bioOnly && !isBio(it)) || isHidden(it)) continue;
@@ -551,9 +612,11 @@ function find(ts) {
     for (const [i, t] of ts.entries()) {
       let s = score(it, t, qwords);
       if (s === 9) { ok = false; break; }
+      if (ts.length > 1 && SOFT.has(t.w)) s = Math.min(s, 1);
       if (i > 0 && s === 0) s = 1;                   // only the first word decides "starts with"
       tier = Math.max(tier, s);
     }
+    if (ok && ts.length > 1 && tier > 1 && tier < 4 && ts.every((t) => wholeWord(it, t))) tier = 1;
     if (ok) {
       // the name is just the word (plus pack size): "Gurken", "Zitronen 1 kg", "Lemons" — always the product
       it.plain = ts.length === 1 && tier === 0 && it.v.some((v) => {
@@ -586,15 +649,25 @@ function dist(a, b, max) {
   }
   return prev[b.length];
 }
+// the n closest other words that the names use, closest and most common first
+function nearWords(w, n) {
+  const max = w.length <= 5 ? 1 : 2, c = [];
+  for (const [v, k] of VOCAB) {
+    if (v === w || Math.abs(v.length - w.length) > max || k < 2) continue;
+    const d = dist(w, v, max);
+    if (d <= max) c.push([v, d, k]);
+  }
+  return c.sort((a, b) => a[1] - b[1] || b[2] - a[2]).slice(0, n).map((x) => x[0]);
+}
 // closest known word (1 typo for short words, 2 for long ones); prefers common words
-function correct(w) {
-  if (VOCAB.has(w) || dict.has(w) || w.length < 3) return w;
+function correct(w, other) {
+  if ((!other && VOCAB.has(w)) || dict.has(w) || w.length < 3) return w;
   const max = w.length <= 5 ? 1 : 2;
   let best = w, bd = max + 1, bc = 0;
   for (const [v, c] of VOCAB) {
-    if (Math.abs(v.length - w.length) > max) continue;
+    if (Math.abs(v.length - w.length) > max || v === w) continue;
     const d = dist(w, v, max);
-    if (d < bd || (d === bd && c > bc)) { best = v; bd = d; bc = c; }
+    if (d <= max && (d < bd || (d === bd && c > bc))) { best = v; bd = d; bc = c; }   // never a word further off
   }
   for (const v of dict.keys()) {             // English / French words too ("chiken" → chicken)
     const d = dist(w, v, max);
@@ -602,6 +675,51 @@ function correct(w) {
   }
   return best;
 }
+
+// voice typing and quick typing split compounds: "Brat Pfanne", "Zahn Pasta", "toilet tan papier". Two or three
+// words in a row that together are a word of the product names (allowing one typo when `fix`) → that word.
+function joinWords(nq, fix) {
+  const w = nq.split(" ");
+  for (let len = Math.min(3, w.length); len >= 2; len--) {
+    for (let i = 0; i + len <= w.length; i++) {
+      const part = w.slice(i, i + len);
+      if (part.some((x) => x.length < 2 || /\d/.test(x))) continue;
+      let c = part.join("");
+      if ((VOCAB.get(c) || 0) < 2) {
+        if (!fix || c.length < 8) continue;
+        const d = correct(c);
+        if (d === c || (VOCAB.get(d) || 0) < 2) continue;
+        c = d;
+      }
+      return [...w.slice(0, i), c, ...w.slice(i + len)].join(" ");
+    }
+  }
+  return null;
+}
+// how a word sounds, roughly: speech-to-text writes German words the English way ("goose eyes" = Gusseisen)
+function sound(w) {
+  return w.replace(/sch|sh/g, "s").replace(/ph/g, "f").replace(/th/g, "t").replace(/ck/g, "k").replace(/qu/g, "kw")
+    .replace(/eye|ey|ay|ai|ei|igh/g, "Y").replace(/oo|ou|u/g, "U").replace(/ee|ie|ea|y|i/g, "I")
+    .replace(/c(?=[eI])/g, "s").replace(/c/g, "k").replace(/z/g, "s").replace(/v/g, "f").replace(/w/g, "v")
+    .replace(/(.)\1+/g, "$1").replace(/(.{3,})e$/, "$1");
+}
+let SOUNDS = null;
+function soundsLike(nq) {
+  const words = nq.split(" ").filter((x) => !/\d/.test(x));
+  const k = words.map(sound).join("");
+  if (k.length < 5) return null;
+  if (!SOUNDS) { SOUNDS = []; for (const [v, c] of VOCAB) if (c >= 2 && v.length >= 5) SOUNDS.push([sound(v), v, c]); }
+  let best = null, bc = 0;
+  for (const [sk, v, c] of SOUNDS) {
+    if ((sk === k || (sk.startsWith(k) && sk.length <= k.length + 3)) && c > bc && v !== words.join("")) { best = v; bc = c; }
+  }
+  return best;
+}
+const strong = (o) => o.filter((it) => !it.gone && it.t <= 1).length;
+// while you type, only the quick steps run; the slower second guesses (typos that are words, sound-alikes) wait until
+// you pause, so typing stays smooth on a phone
+let typing = false, skipped = false;
+const later = () => { if (typing) { skipped = true; return true; } return false; };
 
 function search() {
   const q = $("#q").value.trim();
@@ -631,12 +749,65 @@ function search() {
     shopView = true;
     return;
   }
-  let out = find(ts);
+  let out = find(ts), qx = q;    // qx: the words actually searched (after fixing typos, joining words)
+  // words that belong together: "Brat Pfanne" → Bratpfanne. Shown together with what the words find apart; when
+  // apart they find nothing clear ("toilet tan papier"), only the joined word, with one typo allowed
+  if (ts.length > 1) {
+    const before = new Map(out.map((it) => [it, it.t])), weak = !strong(out);
+    const j = joinWords(norm(q), weak && !later());
+    if (j) {
+      const tj = terms(j), oj = find(tj);
+      if (strong(oj) && weak) { out = oj; ts = tj; note = `${t("showingFor")} <b>${esc(j)}</b> · `; qx = j; }
+      else if (strong(oj)) {
+        for (const it of oj) if (before.has(it)) it.t = Math.min(it.t, before.get(it)); else out.push(it);
+        for (const [it, tt] of before) if (!oj.includes(it)) it.t = tt;
+      } else for (const [it, tt] of before) it.t = tt;
+    }
+  }
   if (!out.some((it) => !it.gone && it.t <= 3) && q) {      // nothing real found: try fixing typos
-    const fixed = norm(q).split(" ").map(correct).join(" ");
+    const fixed = norm(q).split(" ").map((w) => correct(w)).join(" ");
     if (fixed !== norm(q)) {
       const out2 = find(terms(fixed));
-      if (out2.length) { out = out2; ts = terms(fixed); note = `${t("showingFor")} <b>${esc(fixed)}</b> · `; }
+      if (out2.length) { out = out2; ts = terms(fixed); note = `${t("showingFor")} <b>${esc(fixed)}</b> · `; qx = fixed; }
+    }
+  }
+  // several words, nothing clear: one of them may be a typo that is itself a word somewhere ("Bio Brune Linsen":
+  // French "brune" → Braune). Each word in turn gets its closest other spelling; the one that finds most wins.
+  if (ts.length > 1 && ts.length <= 4 && !strong(out) && q && !later()) {
+    const ws = norm(qx).split(" ");
+    let best = null, bn = 0;
+    const before = new Map(out.map((it) => [it, it.t])), until = Date.now() + 150;
+    for (let i = 0; i < ws.length && Date.now() < until; i++) {
+      if (ws[i].length < 4 || /\d/.test(ws[i])) continue;
+      for (const c of nearWords(ws[i], ws.length > 3 ? 3 : 4)) {
+        const cand = [...ws.slice(0, i), c, ...ws.slice(i + 1)].join(" ");
+        const n = strong(find(terms(cand)));
+        if (n > bn) { bn = n; best = cand; }
+      }
+    }
+    for (const [it, tt] of before) it.t = tt;
+    if (best) { ts = terms(best); out = find(ts); note = `${t("showingFor")} <b>${esc(best)}</b> · `; qx = best; }
+  }
+  // found almost nothing, with a word that is rare in the names: the common spelling next to it, if that finds far
+  // more (avokado → avocado; the one spice "Avokado" stays in the list)
+  if (strong(out) <= 2 && q && !note && !later()) {
+    const ws = norm(q).split(" ");
+    const fixed = ws.map((w) => (VOCAB.get(w) || 0) <= 2 && w.length >= 5 && !dict.has(w) && !/\d/.test(w) ? correct(w, true) : w);
+    if (fixed.some((w, i) => w !== ws[i] && (VOCAB.get(w) || 0) >= 10 * Math.max(1, VOCAB.get(ws[i]) || 0))) {
+      const before = new Map(out.map((it) => [it, it.t]));
+      const tf = terms(fixed.join(" ")), of = find(tf);
+      if (strong(of) > strong(out)) {
+        for (const [it, tt] of before) if (!of.includes(it)) { it.t = tt; of.push(it); }
+        out = of; ts = tf; note = `${t("showingFor")} <b>${esc(fixed.join(" "))}</b> · `; qx = fixed.join(" ");
+      } else for (const [it, tt] of before) it.t = tt;
+    }
+  }
+  // still nothing: what it sounds like ("goose eyes" → Gusseisen)
+  if (!out.some((it) => !it.gone && it.t <= 3) && q && !later()) {
+    const sl = soundsLike(norm(q));
+    if (sl) {
+      const tp = terms(sl), op = find(tp);
+      if (op.some((it) => !it.gone && it.t <= 3)) { out = op; ts = tp; note = `${t("showingFor")} <b>${esc(sl)}</b> · `; qx = sl; }
     }
   }
   // several words but nothing found: drop the word(s) that block it ("whole turkey" → turkey)
@@ -670,6 +841,7 @@ function search() {
   } else KQ = null;
   const intent = intents(out, ts);
   for (const it of out) it.g = groupOf(it, intent);
+  if (!out.some((it) => it.g === 0)) for (const it of out) if (it.g === 1) it.g = 0;
   const mode = $("#sort").value;
   // the most common unit among the best matches goes first (so kg prices are compared with kg prices)
   const live = out.filter((it) => !it.gone);
@@ -679,7 +851,25 @@ function search() {
   const main = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
   const up = (it) => it.gone ? it.was.up : it.up;
   const key = (it) => mode === "price" ? it.p : mode === "pct" ? -(it.pct || (it.was && it.was.pct) || 0) : (up(it) ?? 1e9);
-  out.sort((a, b) => grp(a) - grp(b) ||
+  // a name typed or pasted in full ("Lindt Excellence Tafelschokolade Dunkel"): the products with exactly those words in
+  // that order come first; two-word searches only when few products have them ("olive oil" stays a price comparison)
+  // 2 = the words in this order; 1 = all of them, in any order, and little else in the name ("Sauce Barilla")
+  const qw = norm(qx).split(" ").filter((w) => !UNITW.has(w) && !/^\d+$/.test(w));
+  const phrase = qw.join(" "), nq = qw.length;
+  for (const it of out) it.x = 0;
+  if (nq >= 2) {
+    const hit = [];
+    for (const it of out) {
+      if (it.g !== 0) continue;
+      const names = [norm([it.b, it.n].filter(Boolean).join(" ")), norm(it.n), norm(it.ne || "")].filter(Boolean);
+      if (names.some((n) => (" " + n + " ").includes(" " + phrase + " "))) { it.x = 2; hit.push(it); continue; }
+      const tight = names.some((n) => { const ws = n.split(" ").filter((w) => !UNITW.has(w) && !/\d/.test(w));
+        return ws.length <= nq + 1 && qw.every((w) => ws.some((x) => same(x, w))); });
+      if (tight) { it.x = 1; hit.push(it); }
+    }
+    if (nq < 3 && hit.length > 8) for (const it of hit) it.x = 0;     // "olive oil": a price comparison, not a name
+  }
+  out.sort((a, b) => grp(a) - grp(b) || b.x - a.x ||
     (mode === "unit" ? (a.uu !== main) - (b.uu !== main) || (a.uu || "~").localeCompare(b.uu || "~") : 0) ||
     key(a) - key(b) || a.p - b.p);
   results = out;
@@ -1024,19 +1214,32 @@ function moreBtn() {
 
 // widen a search whose own results ran out: "Gusseisen Topf" → every Topf and every Gusseisen product, then the
 // same shop shelf ("Küche") as the best matches. Added below as "Other matches".
+const SHELF_SIZE = new Map();   // products per shop shelf
 function similar() {
   widened = true;
   const have = new Set(results), byWord = [], byShelf = [];
   const okIt = (it) => !it.gone && active.has(it.s) && !isHidden(it) && !(promoOnly && it.o == null) && !(bioOnly && !isBio(it));
   const add = (it, to) => { if (!have.has(it) && okIt(it)) { have.add(it); to.push(it); } };
-  const best = results.filter((it) => !it.gone && grp(it) <= 1);
+  // the shelves come from the products themselves (not "related"): "Gemüse Fleischpfanne" baby food is no pan
+  const main = results.filter((it) => !it.gone && grp(it) === 0);
+  const best = main.length >= 3 ? main : results.filter((it) => !it.gone && grp(it) <= 1);
   const seed = best.length ? best : results.filter((it) => !it.gone);
   // 1. each word alone, closest matches first
   if (lastTs.length > 1) for (const t of lastTs) for (const it of find([t])) if (it.t <= 3) { it.wt = it.t; add(it, byWord); }
   byWord.sort((a, b) => a.wt - b.wt || (b.o != null) - (a.o != null) || a.p - b.p);
   // 2. the shop shelf of the best matches; product types are left out here: for non-food they group unlike things.
   // Pans and pots mostly have no price per kg / l: then food on the same shelf ("Küche": milk, oil) stays out.
-  const shelves = new Set(seed.filter((it) => it.c).map((it) => it.s + "|" + it.c));
+  // a shelf counts when it holds a real share of a shop's matches: Coop's "Pfannen" for "Pfanne", not Migros' hand
+  // creams because one "Nivea Soft Topf" sits there
+  const perShelf = new Map(), perShop = new Map();
+  for (const it of seed) if (it.c) {
+    const k = it.s + "|" + it.c;
+    perShelf.set(k, (perShelf.get(k) || 0) + 1); perShop.set(it.s, (perShop.get(it.s) || 0) + 1);
+  }
+  const nSeed = [...perShop.values()].reduce((a, b) => a + b, 0);
+  if (!SHELF_SIZE.size) for (const it of all) if (it.c) SHELF_SIZE.set(it.s + "|" + it.c, (SHELF_SIZE.get(it.s + "|" + it.c) || 0) + 1);
+  const shelves = new Set([...perShelf].filter(([k, n]) => (n >= 2 && n >= 0.2 * perShop.get(k.split("|")[0]) ||
+    n === perShop.get(k.split("|")[0])) && n >= 0.1 * nSeed && n >= 0.03 * (SHELF_SIZE.get(k) || 0)).map(([k]) => k));
   const noUnit = seed.filter((it) => !it.uu).length * 2 >= seed.length, seedK = new Set(seed.map((it) => it.k));
   for (const it of all) if (it.c && shelves.has(it.s + "|" + it.c) && !(noUnit && (it.uu || (it.k != null && !seedK.has(it.k))))) add(it, byShelf);
   byShelf.sort((a, b) => (b.o != null) - (a.o != null) || a.p - b.p);
@@ -1045,8 +1248,15 @@ function similar() {
   results = results.concat(extra);
 }
 
-let timer;
-$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => (view === "list" ? setView("search") : search()), 120); });
+let timer, timer2;
+$("#q").addEventListener("input", () => {
+  clearTimeout(timer); clearTimeout(timer2);
+  timer = setTimeout(() => {
+    typing = true; skipped = false;
+    try { view === "list" ? setView("search") : search(); } finally { typing = false; }
+    if (skipped) timer2 = setTimeout(search, 450);       // paused: now also the slower guesses
+  }, 120);
+});
 $("#f").addEventListener("submit", (e) => { e.preventDefault(); $("#q").blur(); search(); });
 const showSort = () => { const so = $("#sort"); $(".sortval").textContent = so.options[so.selectedIndex].text; };
 $("#sort").addEventListener("change", () => { save("sort", $("#sort").value); showSort(); search(); });
