@@ -487,7 +487,13 @@ function scoreV(v, a, qwords) {
       if (k > 0 && k < words.length - 1) s = 2;
     }
   }
-  if (s <= 1 && v.cw.some((w) => !same(w, a) && !qwords.has(w) && !w.endsWith(a) && isType(w))) s = 3;
+  // another product word in the name makes it that product ("Butter Gipfel"), but not after "in / mit / with":
+  // "Thunfisch in eigenem Saft" is tuna
+  // ... and only in the name's head: not after a comma ("Kaffeekapseln, Caffè Crème") or a number ("Vollmilch 3,9%
+  // Milchfett")
+  const num = v.hw.findIndex((w) => /\d/.test(w)), head = num > 0 ? v.hw.slice(0, num) : v.hw;
+  const cut = head.findIndex((w, i) => i > 0 && AFTER.has(w));
+  if (s <= 1 && head.some((w, i) => !same(w, a) && !qwords.has(w) && !w.endsWith(a) && isType(w) && !(cut >= 0 && i > cut && MEDIUM.test(w)))) s = 3;
   return s;
 }
 
@@ -497,6 +503,8 @@ const KEYS = new Map();
 const keyOfAlt = (a) => KEYS.get(a) ?? (KEYS.set(a, a.includes(" ") ? a : a.length >= 3 ? stem(a).slice(0, Math.max(3, Math.min(a.length, stem(a).length))) : a), KEYS.get(a));
 // a brand ("lindt", "kikkoman") — not a food word: "Flying Goose" sauces are no geese, "Mister Rice" not all rice
 const BRANDW = new Map();
+const MEDIUM = /(saft|oel|wasser|lake|sud|essig|sauce|sosse|gelee|brine|oil|water|juice|huile|eau)$/;   // tuna IN oil
+const AFTER = new Set(["in", "im", "mit", "an", "auf", "with", "avec", "au", "aux", "en", "sur", "nach"]);
 const isBrandWord = (a) => BRANDW.get(a) ?? (BRANDW.set(a, !a.includes(" ") && !dict.has(a) && !synMap.has(a) && !KNAME.has(stem(a)) && !TYPE_WORDS.has(a)), BRANDW.get(a));
 // the word stands as a word of its own in the name (or the brand): "Excellence" in "Lindt Excellence Tafelschokolade"
 const wholeWord = (it, term) => term.alts.some((a) => a.includes(" ") ? it.h.includes(" " + a + " ") || it.h.endsWith(" " + a) :
@@ -612,12 +620,14 @@ function queryKinds(ts) {
   for (const [i, d] of cand) if (d === best) q.add(i);
   // + narrower types whose name still contains the word (butters -> salted butters, but not peanut butter / ghee
   // that the open tree also files under butters)
-  const stems = ts[0].alts.filter((a) => !a.includes(" ")).map(stem);
-  const named = (i) => KINDS[i].n.some((n) => n.split(" ").some((w) => stems.some((s) => s.length >= 3 && (stem(w) === s || (w.endsWith(s) && w.length > s.length + 2)))));
+  const stems = ts[0].alts.filter((a) => !a.includes(" ")).map(stem), phr = ts[0].alts.filter((a) => a.includes(" "));
+  const named = (i) => KINDS[i].n.some((n) => phr.some((p) => (" " + n + " ").includes(" " + p)) ||
+    n.split(" ").some((w) => stems.some((s) => s.length >= 3 && (stem(w) === s || (w.endsWith(s) && w.length > s.length + 2)))));
+  const nutQ = stems.some((s) => /peanut|erdnuss|cacahuet|nut|shea|kakao|cocoa/.test(s));
   const out = new Set(q), stack = [...q];
   while (stack.length) {
-    for (const c of KCHILD[stack.pop()]) if (!out.has(c) && named(c) && !KINDS[c].n.some((n) => /peanut|erdnuss|cacahuete|nut |shea|kakao|cocoa/.test(n))
-        && !KINDS[c].n.some((n) => MADE_FROM.test(n))) { out.add(c); stack.push(c); }
+    for (const c of KCHILD[stack.pop()]) if (!out.has(c) && named(c) && (nutQ || !KINDS[c].n.some((n) => /peanut|erdnuss|cacahuete|nut |shea|kakao|cocoa/.test(n)))
+        && !KINDS[c].n.some((n) => MADE_FROM.test(n.split(" ").filter((w) => !stems.some((x) => stem(w) === x)).join(" ")))) { out.add(c); stack.push(c); }
   }
   return out;
 }
@@ -635,20 +645,41 @@ function broaderThanQuery(k) {          // is type k an ancestor of one of the s
   }
   return broaderCache.get(key);
 }
-let QHOUSE = false;
+// the name starts with the word and the rest only says which one ("Shampoo Sensitiv", "Zahnbürste Silikon",
+// "Mehl Manitoba"): the product itself, on whatever shelf. Not when another product word follows ("Butter Gipfel").
+const plainish = (it) => it.t === 0 && it.v[0].hw.slice(1).every((w) => w.length < 3 || /\d/.test(w) ||
+  (!isType(w) && !dict.has(w) && !synMap.has(w) && !KNAME.has(stem(w)) && !VOCAB_FIRST(w)));
+// a word that many products start with is a product word of its own ("Glace", "Chips")
+const FIRSTW = new Map();
+const VOCAB_FIRST = (w) => {
+  if (!FIRSTW.size) for (const x of all) { const f = x.v[0].hw[0]; if (f) FIRSTW.set(f, (FIRSTW.get(f) || 0) + 1); }
+  return (FIRSTW.get(w) || 0) >= 5 && FIRSTW.get(w) >= 0.5 * (VOCAB.get(w) || 1);
+};
+// a narrower type of what was searched: "Mehl Manitoba" (Manitoba flour) for "Mehl"
+const narrowerThanQuery = (k) => KANC[k] && [...KQ].some((q) => (" " + KANC[k] + " ").includes(" " + KINDS[q].id + " "));
+let QHOUSE = false, QBRAND = null;
+// brands as the shops name them (Migros and others give a brand per product): a search for one ("Lindt", "Nivea")
+// wants all of its products, whatever shelf they stand on
+const BRANDS = new Map();
+function brandSearch(ts) {
+  if (!BRANDS.size) for (const it of all) if (it.b) for (const w of new Set(norm(it.b).split(" "))) BRANDS.set(w, (BRANDS.get(w) || 0) + 1);
+  return ts.length <= 2 && ts.every((t) => t.w.length >= 3 && (BRANDS.get(t.w) || 0) >= 5 && !dict.has(t.w) && (!KNAME.has(stem(t.w)) || BRANDS.get(t.w) >= 10) && !TYPE_WORDS.has(t.w)) ? ts.map((t) => t.w) : null;
+}
 function groupOf(it, intent) {
   if (it.gone) return 3;
+  // its brand, or in the name's head (not "Torte, glutenfrei, Toblerone" by Almondy)
+  if (QBRAND && QBRAND.every((w) => it.v.some((v) => v.hw.includes(w) || v.bw.has(w)) || norm(it.b || "").split(" ").includes(w))) return 0;
   if (QHOUSE && ((it.k != null && it.uu === "kg") || ((it.k != null || it.uu === "kg") && isFood(it) && !["household", "pets"].includes(foodGroup(it))))) return Math.max(1, it.t <= 3 ? 1 : 2);
   // pet food and non-food are never the product when you search for food ("salmon" ≠ cat food with salmon)
-  if (KQ && !PET_SEARCH && (foodGroup(it) === "pets" || foodGroup(it) === "household")) return 2;
+  if (KQ && !PET_SEARCH && (foodGroup(it) === "pets" || (foodGroup(it) === "household" && !(it.k != null && KQ.has(it.k) && it.t <= 1)))) return 2;
   if (!QPLANT && PLANT_RE.test(norm(it.n + " " + (it.ne || ""))) && ["dairy", "meatfish"].includes(foodGroup(it))) return 1;
   // typed: the type decides; typed only by its shelf (not its name) and the name lacks the word: related
   // a broader type (rice) whose name has every searched word (Jasmin … Parfümreis) is the product too
-  if (KQ && it.k != null) return (KQ.has(it.k) && it.t < 3 && !it.kx) || (it.t <= 2 && broaderThanQuery(it.k)) ? 0 : it.t <= 3 ? 1 : 2;
+  if (KQ && it.k != null) return it.plain || (it.t === 0 && plainish(it) && narrowerThanQuery(it.k)) || (KQ.has(it.k) && it.t < 3 && !it.kx) || (it.t <= 2 && broaderThanQuery(it.k)) ? 0 : it.t <= 3 ? 1 : 2;
   if (KQ && (!isFood(it) || it.t >= 2)) return it.t <= 3 && isFood(it) ? 1 : 2;  // untyped: non-food never main
   if (it.plain) return 0;
   const set = intent[it.s];
-  if (set && set.size && it.c) return set.has(it.c) && it.t <= 2 ? 0 : it.t <= 3 ? 1 : 2;
+  if (set && set.size && it.c) return (set.has(it.c) && it.t <= 2) || plainish(it) ? 0 : it.t <= 3 ? 1 : 2;
   if (!it.c) return it.t === 0 ? 0 : it.t <= 3 ? 1 : 2;              // 3. no category: name must start with it
   return it.t <= 1 ? 0 : it.t <= 3 ? 1 : 2;
 }
@@ -890,6 +921,7 @@ function search() {
   PET_SEARCH = ts.some((t) => t.alts.some((a) => PET_RE.test(a) || /\b(cat|dog|katze|hund|tier|chat|chien)/.test(a)));
   QPLANT = ts.some((t) => t.alts.some((a) => PLANT_RE.test(a)));
   QHOUSE = ts.some((t) => HOUSE.has(t.w));
+  QBRAND = brandSearch(ts);
   if (KQ.size && all.some((it) => it.k != null && KQ.has(it.k))) {
     const inOut = new Set(out);
     for (const it of all) {
@@ -1291,7 +1323,8 @@ function offShelf(out, ts) {
   const share = (it) => (hits.get(it.s + "|" + it.c) || 0) / Math.max(1, shelfSize(it));
   const best = Math.max(...[...hits].filter(([, n]) => n >= 2).map(([k]) => share(main.find((it) => it.s + "|" + it.c === k))), 0);
   if (best < 0.02) return;
-  for (const it of main) if (share(it) < best * 0.25 && share(it) < 0.03 && it.x !== 2) it.g = 1;
+  // the product's own type outranks its shelf: Lidl's Vollmilch on its big "Milchprodukte & Eier" shelf stays milk
+  for (const it of main) if (share(it) < best * 0.25 && share(it) < 0.03 && it.x !== 2 && it.t >= 1 && !(KQ && it.k != null && KQ.has(it.k))) it.g = 1;
 }
 function similar() {
   widened = true;
