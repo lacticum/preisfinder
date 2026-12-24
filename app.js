@@ -23,6 +23,8 @@ const SYN = [
   ["joghurt", "jogurt", "yogurt", "yoghurt"], ["nuesse", "nuss"], ["baumnuss", "walnuss"],
   ["crevetten", "garnelen", "shrimps"], ["sojasauce", "sojasosse"],
   ["fruehlingszwiebel", "lauchzwiebel", "bundzwiebel"], ["toilettenpapier", "wc papier"], ["ei", "eier"],
+  // material noun = its adjective: "Gusseisen" finds "Gusseiserner Kochtopf", "Gusseisernes Kochgeschirr"
+  ["gusseisen", "gusseiserne"], ["eisen", "eiserne"], ["holz", "hoelzerne"],
 ];
 // English / French → German (Aldi, Lidl and Prodega only have German names). "word:de1,de2;…"
 const DICT = `olive oil:olivenöl;sunflower oil:sonnenblumenöl;rapeseed oil:rapsöl;sesame oil:sesamöl;coconut oil:kokosöl;
@@ -121,7 +123,8 @@ const PET_Q = /\b(dog|cat|pet|hund|hunde|katze|katzen|tier|futter|chien|chat)\b/
 let moreKey = "";
 function keepMore(key) { if (key !== moreKey) { moreKey = key; shown = PAGE; } }
 let all = [], stores = [], active = new Set(), promoOnly = false, bioOnly = false, shown = PAGE, results = [], good = null;
-let shopView = false;          // the list of one shop ("aldi"): "show more" redraws it with its own headings
+let shopView = false;
+let lastTs = [], widened = false;   // the words of the current search; "show similar" already added its products          // the list of one shop ("aldi"): "show more" redraws it with its own headings
 const fmt = (x) => x == null ? "" : x.toFixed(2);
 const ddmm = (d) => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : "";
 const save = (k, v) => { try { localStorage.setItem("pf." + k, JSON.stringify(v)); } catch (e) {} };
@@ -331,8 +334,9 @@ function terms(q) {
 }
 
 // singular / plural and common endings count as the same word: Gurke/Gurken, Zitrone/Zitronen, lemon/lemons, Ei/Eier
+const NOSTEM = new Set(["topfen"]);   // Topfen (= Quark) is not the plural of Topf
 function stem(w) {
-  if (w.length <= 3) return w;
+  if (w.length <= 3 || NOSTEM.has(w)) return w;
   // only real plural / inflection endings (-en -er -es -s -e): Zitronen→zitron = Zitrone, but citron ≠ Citro
   for (const e of ["en", "er", "es", "s", "e"]) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
   if (w.length >= 5 && w.endsWith("n") && "lr".includes(w[w.length - 2])) return w.slice(0, -1);   // Kartoffeln, Zwiebeln
@@ -373,7 +377,7 @@ function scoreV(v, a, qwords) {
     for (const w of v.nw) {
       if (same(w, a) || (a.length >= 4 && w.endsWith(a) && KIND.has(w.slice(0, -a.length))) ||
           (a.length >= 4 && w.endsWith(stem(a)) && KIND.has(w.slice(0, -stem(a).length)))) { s = 1; break; }
-      if (a.length >= 3 && w.startsWith(a)) s = Math.min(s, 2);
+      if (a.length >= 3 && w.startsWith(a) && !NOSTEM.has(w)) s = Math.min(s, 2);
       else if (a.length >= 5 && w.includes(a)) s = Math.min(s, 3);
     }
   }
@@ -605,7 +609,7 @@ function search() {
   q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
   history.replaceState(null, "", url);
   let ts = terms(q), note = "";
-  shopView = false;
+  shopView = false; widened = false;
   if (!ts.length) { showDeals(); return; }
   keepMore("q|" + q + "|" + promoOnly + bioOnly + $("#sort").value + [...active].join());
   // a shop's name ("lidl", "denner") lists that shop: offers first, best deals on top
@@ -653,6 +657,7 @@ function search() {
     if (ts.length < terms(q).length) note = `${t("noExact")} <b>${esc(q)}</b> · ${t("showing")} <b>${esc(ts.map((t) => t.w).join(" "))}</b> · ` + note;
   }
   // product types: the search's type(s), and products of that type that don't even contain the word
+  lastTs = terms(q);   // all the words typed, also those dropped above: "show similar" lists them one by one
   KQ = queryKinds(ts);
   PET_SEARCH = ts.some((t) => t.alts.some((a) => PET_RE.test(a) || /\b(cat|dog|katze|hund|tier|chat|chien)/.test(a)));
   QPLANT = ts.some((t) => t.alts.some((a) => PLANT_RE.test(a)));
@@ -1005,7 +1010,39 @@ function render() {
     html += card(it);
   }
   $("#list").innerHTML = html;
-  $("#more").hidden = results.length <= shown;
+  moreBtn();
+}
+
+// "Show more" while there is more; at the end of a search's own results it becomes "Show similar" once
+function moreBtn() {
+  const m = $("#more");
+  const more = results.length > shown;
+  const sim = !more && !widened && lastTs.length && results.some((it) => !it.gone);
+  m.hidden = !more && !sim;
+  m.textContent = more ? t("showMore") : t("showSimilar");
+}
+
+// widen a search whose own results ran out: "Gusseisen Topf" → every Topf and every Gusseisen product, then the
+// same shop shelf ("Küche") as the best matches. Added below as "Other matches".
+function similar() {
+  widened = true;
+  const have = new Set(results), byWord = [], byShelf = [];
+  const okIt = (it) => !it.gone && active.has(it.s) && !isHidden(it) && !(promoOnly && it.o == null) && !(bioOnly && !isBio(it));
+  const add = (it, to) => { if (!have.has(it) && okIt(it)) { have.add(it); to.push(it); } };
+  const best = results.filter((it) => !it.gone && grp(it) <= 1);
+  const seed = best.length ? best : results.filter((it) => !it.gone);
+  // 1. each word alone, closest matches first
+  if (lastTs.length > 1) for (const t of lastTs) for (const it of find([t])) if (it.t <= 3) { it.wt = it.t; add(it, byWord); }
+  byWord.sort((a, b) => a.wt - b.wt || (b.o != null) - (a.o != null) || a.p - b.p);
+  // 2. the shop shelf of the best matches; product types are left out here: for non-food they group unlike things.
+  // Pans and pots mostly have no price per kg / l: then food on the same shelf ("Küche": milk, oil) stays out.
+  const shelves = new Set(seed.filter((it) => it.c).map((it) => it.s + "|" + it.c));
+  const noUnit = seed.filter((it) => !it.uu).length * 2 >= seed.length, seedK = new Set(seed.map((it) => it.k));
+  for (const it of all) if (it.c && shelves.has(it.s + "|" + it.c) && !(noUnit && (it.uu || (it.k != null && !seedK.has(it.k))))) add(it, byShelf);
+  byShelf.sort((a, b) => (b.o != null) - (a.o != null) || a.p - b.p);
+  const extra = byWord.concat(byShelf);
+  for (const it of extra) it.g = 2;
+  results = results.concat(extra);
 }
 
 let timer;
@@ -1023,8 +1060,10 @@ $("#dealsBtn").addEventListener("click", () => { $("#q").value = ""; dealCat = "
 $("#more").addEventListener("click", () => {
   // the list is redrawn longer; Safari (iPhone) has no scroll anchoring, so put the page back where it was
   const y = window.scrollY;
-  shown += PAGE;
-  if (shopView) search(); else if ($("#q").value.trim()) render(); else renderDeals();
+  const q = $("#q").value.trim();
+  if (q && !shopView && results.length <= shown) { const n = results.length; similar(); shown = Math.max(shown, n + PAGE); }
+  else shown += PAGE;
+  if (shopView) search(); else if (q) render(); else renderDeals();
   window.scrollTo(0, y);
   requestAnimationFrame(() => window.scrollTo(0, y));
 });

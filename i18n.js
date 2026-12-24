@@ -74,6 +74,7 @@ const TX = {
   otherMatches: ["Other matches", "Weitere Treffer", "Autres résultats", "Altri risultati"],
   pastPromos: ["Past promotions", "Vergangene Aktionen", "Promos passées", "Offerte passate"],
   showMore: ["Show more", "Mehr zeigen", "Voir plus", "Mostra altro"],
+  showSimilar: ["Show similar products", "Ähnliche Produkte zeigen", "Voir des produits similaires", "Mostra prodotti simili"],
   fav: ["Favourite", "Favorit", "Favori", "Preferito"],
   addList: ["Add to list", "Auf die Liste", "Ajouter à la liste", "Aggiungi alla lista"],
   removeList: ["Remove from list", "Von der Liste entfernen", "Retirer de la liste", "Togli dalla lista"],
