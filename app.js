@@ -362,6 +362,41 @@ function addSynonyms(d) {
 }
 
 // ---------------------------------------------------------------- search
+// Translations learned from the data: Migros names each product in German and English/French, the other shops only in
+// German. An English or French word that no dictionary knows ("condom", "douche") gets the German word(s) that the
+// same products carry in their German names ("Kondome", "Dusche"), so every shop's products are found, not only
+// Migros'. Learned anew from whatever the shops sell.
+const LEARNED = new Map();
+let learnedFor = 0;
+function learned(w) {
+  if (w.length < 4 || /\d/.test(w)) return [];
+  const phrase = w.includes(" ");
+  if (learnedFor !== all.length) { LEARNED.clear(); learnedFor = all.length; }
+  if (LEARNED.has(w)) return LEARNED.get(w);
+  if (later()) return [];
+  let docs = 0, inGerman = 0;
+  const df = new Map(), forms = new Map();
+  for (const it of all) {
+    if (!it.h.includes(keyOfAlt(w))) continue;
+    const has = (v) => phrase ? (" " + v.nw.join(" ") + " ").includes(" " + w + " ") : v.nw.some((x) => same(x, w));
+    // German names use the word too, alone or in a compound ("Wattepads", "Linzertörtli"): it is German as well
+    if (phrase ? has(it.v[0]) : it.v[0].nw.some((x) => x.includes(w))) { inGerman++; continue; }
+    if (it.v.length < 2 || !it.v.slice(1).some(has)) continue;
+    docs++;
+    const bw = it.v[0].bw, ww = w.split(" ");
+    for (const x of new Set(norm(it.n).split(" "))) {
+      if (x.length >= 4 && /^[a-z]+$/.test(x) && !bw.has(x) && !UNITW.has(x) && !STOP.has(x) && !ww.some((y) => same(x, y))) {
+        const k = stem(x); df.set(k, (df.get(k) || 0) + 1);
+        (forms.get(k) || forms.set(k, new Map()).get(k)).set(x, (forms.get(k).get(x) || 0) + 1);
+      }
+    }
+  }
+  // a word the German names use themselves ("color", "classic") needs no translation
+  const out = docs < 2 || (inGerman >= 3 && inGerman >= docs * 0.4) ? [] : [...df].filter(([, n]) => n >= Math.max(2, docs * 0.25))
+    .sort((a, b) => b[1] - a[1]).filter((x, i, arr) => i === 0 || (i === 1 && x[1] >= arr[0][1] * 0.6)).map(([k]) => [...forms.get(k)].sort((a, b) => b[1] - a[1])[0][0]);
+  LEARNED.set(w, out);
+  return out;
+}
 // a brand that is also a foreign word: in a Swiss shop "Persil" is the washing powder, not French parsley
 const OWN = new Set(["persil"]);
 function terms(q) {
@@ -371,6 +406,9 @@ function terms(q) {
     if (s.includes(" " + p + " ")) {
       const alts = new Set([p, ...dict.get(p)]);
       for (const a of [...alts]) for (const x of synMap.get(a) || []) alts.add(x);
+      // the dictionary's German for a phrase can be off ("cured ham" → "unbehandelte Schinken"): add what the
+      // shops' own German names say for the same products ("Rohschinken")
+      if (all.length) for (const x of learned(p)) { alts.add(x); for (const y of synMap.get(x) || []) alts.add(y); }
       groups.push({ w: p, alts: [...alts] }); s = s.replace(" " + p + " ", " ");
     }
   }
@@ -378,6 +416,7 @@ function terms(q) {
     if (OWN.has(t)) { groups.push({ w: t, alts: [t] }); continue; }
     const alts = new Set([t, ...(dict.get(t) || [])]);
     for (const a of [...alts]) for (const x of synMap.get(a) || []) alts.add(x);
+    if (alts.size === 1 && all.length) for (const x of learned(t)) { alts.add(x); for (const y of synMap.get(x) || []) alts.add(y); }
     groups.push({ w: t, alts: [...alts] });
   }
   return groups;
@@ -619,6 +658,7 @@ function find(ts) {
   const out = [];
   const petQ = ts.some((t) => t.alts.some((a) => PET_Q.test(a) || PET_RE.test(a)));   // "Katzenfutter", "Whiskas" 
   const qwords = new Set(ts.flatMap((t) => t.alts).flatMap((a) => a.split(" ")));
+  const phraseQ = " " + ts.map((t) => t.w).join(" ") + " ";
   for (const it of all) {
     if (!active.has(it.s) || (promoOnly && (it.o == null || it.gone)) || (bioOnly && !isBio(it)) || isHidden(it)) continue;
     let tier = 0, ok = true;
@@ -636,7 +676,10 @@ function find(ts) {
         const words = v.cw.filter((w) => /^[a-z]{2,}$/.test(w) && !UNITW.has(w));
         return words.length === 1 && ts[0].alts.some((a) => same(words[0], a));
       });
-      if (!petQ && PET_CAT.test(it.h)) tier = Math.max(tier, 4);   // cat/dog food only when asked for
+      // cat/dog food only when asked for, or when its own name is what was typed ("Feine Streifen", 2+ words)
+      if (it.pet === undefined) it.pet = PET_CAT.test(it.h) || PET_CAT.test(norm(it.ct || ""));   // shelf or main section
+      if (!petQ && it.pet && !(ts.length > 1 && tier <= 1 && it.v.some((v) => (" " + v.nw.join(" ") + " ").includes(phraseQ))))
+        tier = Math.max(tier, 4);
       it.t = tier; out.push(it);
     }
   }
@@ -803,7 +846,8 @@ function search() {
   }
   // found almost nothing, with a word that is rare in the names: the common spelling next to it, if that finds far
   // more (avokado → avocado; the one spice "Avokado" stays in the list)
-  if (strong(out) <= 2 && q && !note && !later()) {
+  // a word two shops spell the same way is a real spelling, not a typo ("Weetos" at Migros and Otto's)
+  if (strong(out) <= 2 && q && !note && !later() && new Set(out.filter((it) => !it.gone && it.t <= 3).map((it) => it.s)).size < 2) {
     const ws = norm(q).split(" ");
     const fixed = ws.map((w) => (VOCAB.get(w) || 0) <= 2 && w.length >= 5 && !dict.has(w) && !/\d/.test(w) ? correct(w, true) : w);
     if (fixed.some((w, i) => w !== ws[i] && (VOCAB.get(w) || 0) >= 10 * Math.max(1, VOCAB.get(ws[i]) || 0))) {
@@ -855,6 +899,7 @@ function search() {
   } else KQ = null;
   const intent = intents(out, ts);
   for (const it of out) it.g = groupOf(it, intent);
+  offShelf(out, ts);
   if (!out.some((it) => it.g === 0)) for (const it of out) if (it.g === 1) it.g = 0;
   const mode = $("#sort").value;
   // the most common unit among the best matches goes first (so kg prices are compared with kg prices)
@@ -1229,6 +1274,25 @@ function moreBtn() {
 // widen a search whose own results ran out: "Gusseisen Topf" → every Topf and every Gusseisen product, then the
 // same shop shelf ("Küche") as the best matches. Added below as "Other matches".
 const SHELF_SIZE = new Map();   // products per shop shelf
+const shelfSize = (it) => {
+  if (!SHELF_SIZE.size) for (const x of all) if (x.c) SHELF_SIZE.set(x.s + "|" + x.c, (SHELF_SIZE.get(x.s + "|" + x.c) || 0) + 1);
+  return SHELF_SIZE.get(it.s + "|" + it.c) || 0;
+};
+// A product that matches by its name but stands on a shelf where almost nothing else matches, while other shelves are
+// full of matches, is something else that happens to share the word: a Nivea "Soft Topf" among body care when the
+// pots stand in the kitchen shelf. It moves to "related". Measured on the shelves themselves, so it holds for any word.
+function offShelf(out, ts) {
+  if (ts.some((t) => t.alts.every((a) => isBrandWord(a)))) return;   // a name or brand ("Lindt Kirschstengeli"): any shelf
+  const main = out.filter((it) => it.g === 0 && !it.gone && it.c);
+  if (main.length < 3) return;
+  const hits = new Map();
+  for (const it of main) { const k = it.s + "|" + it.c; hits.set(k, (hits.get(k) || 0) + 1); }
+  if (hits.size < 2) return;
+  const share = (it) => (hits.get(it.s + "|" + it.c) || 0) / Math.max(1, shelfSize(it));
+  const best = Math.max(...[...hits].filter(([, n]) => n >= 2).map(([k]) => share(main.find((it) => it.s + "|" + it.c === k))), 0);
+  if (best < 0.02) return;
+  for (const it of main) if (share(it) < best * 0.25 && share(it) < 0.03 && it.x !== 2) it.g = 1;
+}
 function similar() {
   widened = true;
   const have = new Set(results), byWord = [], byShelf = [];
@@ -1251,7 +1315,7 @@ function similar() {
     perShelf.set(k, (perShelf.get(k) || 0) + 1); perShop.set(it.s, (perShop.get(it.s) || 0) + 1);
   }
   const nSeed = [...perShop.values()].reduce((a, b) => a + b, 0);
-  if (!SHELF_SIZE.size) for (const it of all) if (it.c) SHELF_SIZE.set(it.s + "|" + it.c, (SHELF_SIZE.get(it.s + "|" + it.c) || 0) + 1);
+  shelfSize({});
   const shelves = new Set([...perShelf].filter(([k, n]) => (n >= 2 && n >= 0.2 * perShop.get(k.split("|")[0]) ||
     n === perShop.get(k.split("|")[0])) && n >= 0.1 * nSeed && n >= 0.03 * (SHELF_SIZE.get(k) || 0)).map(([k]) => k));
   const noUnit = seed.filter((it) => !it.uu).length * 2 >= seed.length, seedK = new Set(seed.map((it) => it.k));
