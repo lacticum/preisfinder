@@ -647,8 +647,9 @@ function broaderThanQuery(k) {          // is type k an ancestor of one of the s
 }
 // the name starts with the word and the rest only says which one ("Shampoo Sensitiv", "Zahnbürste Silikon",
 // "Mehl Manitoba"): the product itself, on whatever shelf. Not when another product word follows ("Butter Gipfel").
-const plainish = (it) => it.t === 0 && it.v[0].hw.slice(1).every((w) => w.length < 3 || /\d/.test(w) ||
+const plainish = (it) => it.t === 0 && it.v[0].hw.slice(1).every((w) => !LINK.has(w)) && it.v[0].hw.slice(1).every((w) => w.length < 3 || /\d/.test(w) ||
   (!isType(w) && !dict.has(w) && !synMap.has(w) && !KNAME.has(stem(w)) && !VOCAB_FIRST(w)));
+const LINK = new Set(["und", "and", "et", "mit", "with", "avec", "fuer", "for", "pour"]);   // "Topf- und Geschirr Reiniger"
 // a word that many products start with is a product word of its own ("Glace", "Chips")
 const FIRSTW = new Map();
 const VOCAB_FIRST = (w) => {
@@ -1324,7 +1325,7 @@ function offShelf(out, ts) {
   const best = Math.max(...[...hits].filter(([, n]) => n >= 2).map(([k]) => share(main.find((it) => it.s + "|" + it.c === k))), 0);
   if (best < 0.02) return;
   // the product's own type outranks its shelf: Lidl's Vollmilch on its big "Milchprodukte & Eier" shelf stays milk
-  for (const it of main) if (share(it) < best * 0.25 && share(it) < 0.03 && it.x !== 2 && it.t >= 1 && !(KQ && it.k != null && KQ.has(it.k))) it.g = 1;
+  for (const it of main) if (share(it) < best * 0.25 && share(it) < 0.03 && it.x !== 2 && (it.t >= 1 || !plainish(it)) && !(KQ && it.k != null && KQ.has(it.k))) it.g = 1;
 }
 function similar() {
   widened = true;
