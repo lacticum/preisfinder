@@ -57,30 +57,6 @@ cinnamon:zimt;cumin:kreuzkümmel;turmeric:kurkuma;oats:haferflocken;cereal:mües
 biscuits:biscuits,guetzli;cookies:guetzli,cookies;crisps:chips;cake:kuchen;soup:suppe;mustard:senf;
 detergent:waschmittel;soap:seife;toothpaste:zahnpasta;diapers:windeln;nappies:windeln;dog food:hundefutter;
 cat food:katzenfutter;organic:bio;
-pan:pfanne,bratpfanne;pans:pfanne,bratpfanne;frying pan:bratpfanne,pfanne;skillet:bratpfanne,pfanne;wok pan:wok;
-pot:topf,kochtopf;pots:topf,kochtopf;cooking pot:kochtopf,topf;saucepan:pfanne,stielkasserolle,kasserolle;casserole:kasserolle,bräter;
-dutch oven:bräter,gusseisen;roaster:bräter;cast iron:gusseisen,gusseiserne;pressure cooker:dampfkochtopf,schnellkochtopf;
-lid:deckel;knife:messer;knives:messer;bread knife:brotmesser;cutting board:schneidebrett;chopping board:schneidebrett;
-baking paper:backpapier;parchment paper:backpapier;baking tray:backblech;baking dish:auflaufform;
-aluminium foil:alufolie;aluminum foil:alufolie;tin foil:alufolie;foil:alufolie,folie;cling film:frischhaltefolie;
-plastic wrap:frischhaltefolie;food bags:gefrierbeutel,frischhaltebeutel;freezer bags:gefrierbeutel;
-garbage bags:kehrichtsack,abfallsack,abfallbeutel;garbage bag:kehrichtsack,abfallsack;bin bags:kehrichtsack,abfallsack;
-trash bags:kehrichtsack,abfallsack;rubbish bags:kehrichtsack,abfallsack;kitchen roll:haushaltpapier;
-paper towels:haushaltpapier;paper towel:haushaltpapier;tissues:taschentücher;tissue:taschentücher;napkins:servietten;
-wet wipes:feuchttücher;dishwasher tabs:geschirrspültabs,tabs;dishwasher tablets:geschirrspültabs,tabs;
-fabric softener:weichspüler;descaler:entkalker;sponge:schwamm;sponges:schwämme,schwamm;
-batteries:batterien;battery:batterien;light bulb:leuchtmittel,glühbirne;candles:kerzen;candle:kerzen;lighter:feuerzeug;
-razor:rasierer;razor blades:rasierklingen;shaving foam:rasierschaum;deodorant:deo;deo:deo;shower gel:duschgel;
-body wash:duschgel;hand soap:handseife,flüssigseife;conditioner:spülung;toothbrush:zahnbürste;dental floss:zahnseide;
-mouthwash:mundspülung;sunscreen:sonnencreme,sonnenschutz;cotton pads:wattepads;plasters:pflaster;
-cat litter:katzenstreu;washing up liquid:abwaschmittel,spülmittel;cleaner:reiniger;bleach:javel;
-kettle:wasserkocher;toaster:toaster;blender:mixer,standmixer;mixer:mixer;vacuum cleaner:staubsauger;hoover:staubsauger;
-hair dryer:haartrockner,föhn;coffee machine:kaffeemaschine,kaffeevollautomat;coffee maker:kaffeemaschine;
-bowl:schüssel,schale;plate:teller;plates:teller;glass:glas;glasses:gläser,glas;cup:tasse,becher;mug:tasse,becher;
-cutlery:besteck;fork:gabel;spoon:löffel;scissors:schere;towel:tuch,handtuch;towels:tücher,handtücher;
-bucket:eimer,kessel;broom:besen;gloves:handschuhe;sieve:sieb;strainer:sieb;grater:reibe;peeler:schäler;
-scale:waage;thermos:thermosflasche,isolierflasche;bottle:flasche;lunch box:lunchbox,frischhaltedose;
-storage box:frischhaltedose,dose;tupperware:frischhaltedose;tray:blech,tablett;
 turkey:truthahn,truten,trute,pute;turkey breast:trutenbrust;duck:ente;goose:gans;rabbit:kaninchen;venison:hirsch,reh;
 deer:hirsch,reh;whole:ganz,ganze,ganzer,ganzes;fresh:frisch;frozen:tiefgekühlt,tk,tiefkühl,tiefkühlprodukte;smoked:geräuchert;dried:getrocknet;
 ground:gemahlen;sliced:geschnitten;minced:gehackt;breast:brust;thigh:schenkel;leg:schenkel,keule;wings:flügeli,flügel;
@@ -103,7 +79,32 @@ pois chiches:kichererbsen;citron:zitronen;pomme:äpfel;pommes:äpfel;banane:bana
 fraises:erdbeeren;framboises:himbeeren;myrtilles:heidelbeeren;cerises:kirschen;noix:nüsse,baumnüsse;amandes:mandeln;
 noisettes:haselnüsse;persil:petersilie;basilic:basilikum;menthe:minze;cannelle:zimt;chocolat:schokolade;lessive:waschmittel;
 savon:seife;dentifrice:zahnpasta;couches:windeln`;
-const dict = new Map(), phrases = [], LANG = new Map();   // LANG: word -> "en" | "fr"
+// English kitchen & household words: a search with one of them is for things, not food ("frying pan" ≠ Gyros Pfanne)
+const HOUSE_DICT = `pan:pfanne,bratpfanne;pans:pfanne,bratpfanne;frying pan:bratpfanne,pfanne;skillet:bratpfanne,pfanne;wok pan:wok;
+pot:topf,kochtopf;pots:topf,kochtopf;cooking pot:kochtopf,topf;saucepan:pfanne,stielkasserolle,kasserolle;casserole:kasserolle,bräter;
+dutch oven:bräter,gusseisen;roaster:bräter;cast iron:gusseisen,gusseiserne;pressure cooker:dampfkochtopf,schnellkochtopf;
+lid:deckel;knife:messer;knives:messer;bread knife:brotmesser;cutting board:schneidebrett;chopping board:schneidebrett;
+baking paper:backpapier;parchment paper:backpapier;baking tray:backblech;baking dish:auflaufform;
+aluminium foil:alufolie;aluminum foil:alufolie;tin foil:alufolie;foil:alufolie,folie;cling film:frischhaltefolie;
+plastic wrap:frischhaltefolie;food bags:gefrierbeutel,frischhaltebeutel;freezer bags:gefrierbeutel;
+garbage bags:kehrichtsack,abfallsack,abfallbeutel;garbage bag:kehrichtsack,abfallsack;bin bags:kehrichtsack,abfallsack;
+trash bags:kehrichtsack,abfallsack;rubbish bags:kehrichtsack,abfallsack;kitchen roll:haushaltpapier;
+paper towels:haushaltpapier;paper towel:haushaltpapier;tissues:taschentücher;tissue:taschentücher;napkins:servietten;
+wet wipes:feuchttücher;dishwasher tabs:geschirrspültabs,tabs;dishwasher tablets:geschirrspültabs,tabs;
+fabric softener:weichspüler;descaler:entkalker;sponge:schwamm;sponges:schwämme,schwamm;
+batteries:batterien;battery:batterien;light bulb:leuchtmittel,glühbirne;candles:kerzen;candle:kerzen;lighter:feuerzeug;
+razor:rasierer;razor blades:rasierklingen;shaving foam:rasierschaum;deodorant:deo;deo:deo;shower gel:duschgel;
+body wash:duschgel;hand soap:handseife,flüssigseife;conditioner:spülung;toothbrush:zahnbürste;dental floss:zahnseide;
+mouthwash:mundspülung;sunscreen:sonnencreme,sonnenschutz;cotton pads:wattepads;plasters:pflaster;
+cat litter:katzenstreu;washing up liquid:abwaschmittel,spülmittel;cleaner:reiniger;bleach:javel;
+kettle:wasserkocher;toaster:toaster;blender:mixer,standmixer;mixer:mixer;vacuum cleaner:staubsauger;hoover:staubsauger;
+hair dryer:haartrockner,föhn;coffee machine:kaffeemaschine,kaffeevollautomat;coffee maker:kaffeemaschine;
+bowl:schüssel,schale;plate:teller;plates:teller;glass:glas;glasses:gläser,glas;cup:tasse,becher;mug:tasse,becher;
+cutlery:besteck;fork:gabel;spoon:löffel;scissors:schere;towel:tuch,handtuch;towels:tücher,handtücher;
+bucket:eimer,kessel;broom:besen;gloves:handschuhe;sieve:sieb;strainer:sieb;grater:reibe;peeler:schäler;
+scale:waage;thermos:thermosflasche,isolierflasche;bottle:flasche;lunch box:lunchbox,frischhaltedose;
+storage box:frischhaltedose,dose;tupperware:frischhaltedose;tray:blech,tablett;`;
+const dict = new Map(), phrases = [], LANG = new Map(), HOUSE = new Set();   // LANG: word -> "en" | "fr"
 let lang = "en";
 for (const part of DICT.split(/;\s*/)) {
   const [w, de] = part.split(":");
@@ -114,6 +115,16 @@ for (const part of DICT.split(/;\s*/)) {
   dict.set(k, [...new Set([...(dict.get(k) || []), ...de.split(",").map(norm)])]);
   if (k.includes(" ")) phrases.push(k);
 }
+for (const part of HOUSE_DICT.split(/;\s*/)) {
+  const [w, de] = part.split(":");
+  if (!w || !de) continue;
+  const k = norm(w);
+  if (!LANG.has(k)) LANG.set(k, "en");
+  HOUSE.add(k);
+  dict.set(k, [...new Set([...(dict.get(k) || []), ...de.split(",").map(norm)])]);
+  if (k.includes(" ")) phrases.push(k);
+}
+phrases.sort((a, b) => b.length - a.length);
 const synMap = new Map();
 for (const g of SYN) for (const w of g) synMap.set(norm(w), g.map(norm));
 
@@ -585,8 +596,10 @@ function broaderThanQuery(k) {          // is type k an ancestor of one of the s
   }
   return broaderCache.get(key);
 }
+let QHOUSE = false;
 function groupOf(it, intent) {
   if (it.gone) return 3;
+  if (QHOUSE && ((it.k != null && it.uu === "kg") || ((it.k != null || it.uu === "kg") && isFood(it) && !["household", "pets"].includes(foodGroup(it))))) return Math.max(1, it.t <= 3 ? 1 : 2);
   // pet food and non-food are never the product when you search for food ("salmon" ≠ cat food with salmon)
   if (KQ && !PET_SEARCH && (foodGroup(it) === "pets" || foodGroup(it) === "household")) return 2;
   if (!QPLANT && PLANT_RE.test(norm(it.n + " " + (it.ne || ""))) && ["dairy", "meatfish"].includes(foodGroup(it))) return 1;
@@ -832,6 +845,7 @@ function search() {
   KQ = queryKinds(ts);
   PET_SEARCH = ts.some((t) => t.alts.some((a) => PET_RE.test(a) || /\b(cat|dog|katze|hund|tier|chat|chien)/.test(a)));
   QPLANT = ts.some((t) => t.alts.some((a) => PLANT_RE.test(a)));
+  QHOUSE = ts.some((t) => HOUSE.has(t.w));
   if (KQ.size && all.some((it) => it.k != null && KQ.has(it.k))) {
     const inOut = new Set(out);
     for (const it of all) {
